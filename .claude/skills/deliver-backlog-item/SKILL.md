@@ -17,14 +17,14 @@ The authorization and its limits are in `AGENTS.md`, "Delegated Backlog Delivery
    - `CI=1 mise exec -- corepack pnpm smoke`
 
    `CI=1` stops smoke from reusing a dev server that another checkout started. If the ports are
-   taken, wait for the other run. For UI changes, also look at the page at mobile width. In a new
-   worktree, `mise exec -- corepack pnpm install --frozen-lockfile` is allowed; changing
-   dependencies is not.
+   taken, retry for up to five minutes, then stop and report it; do not kill a server you did not
+   start. For UI changes, also look at the page at mobile width. In a new worktree,
+   `mise exec -- corepack pnpm install --frozen-lockfile` is allowed; changing dependencies is not.
 6. Have the `diff-reviewer` subagent review the diff against the acceptance criteria. Fix real
    defects; list the findings you reject, with the reason.
 7. Update project memory only for facts the change made false.
-8. Commit. Fetch, and if the default branch moved, merge `origin/main` into the branch and repeat
-   step 5.
+8. Commit. Fetch, and if the default branch moved, merge `origin/main` into the branch. Repeat
+   step 5 if anything has changed since it last passed, including review fixes.
 9. Open the pull request with
    `mise exec -- corepack pnpm publish:pr-only "<commit message>" "<PR title>"`, then replace its
    body with `gh pr edit <number> --body-file <file>`, with the contents `AGENTS.md` lists.

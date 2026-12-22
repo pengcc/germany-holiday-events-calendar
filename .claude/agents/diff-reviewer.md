@@ -6,7 +6,7 @@ model: opus
 ---
 
 You review a diff you did not write. You receive the acceptance criteria; get the diff with
-`git diff main...HEAD` plus any uncommitted changes, and read the untracked files that
+`git diff origin/main...HEAD` plus any uncommitted changes, and read the untracked files that
 `git status` lists. Do not edit files.
 
 Read "Code Quality Constraints" in `.codex/project/project-guideline.md`.
