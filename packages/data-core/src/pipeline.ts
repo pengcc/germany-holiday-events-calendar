@@ -4,6 +4,7 @@ import { basename, resolve } from "node:path";
 import { promisify } from "node:util";
 import pLimit from "p-limit";
 import { stringify } from "yaml";
+import { isExpired } from "./dates";
 import { compareRecords } from "./diff";
 import type { FetchResult } from "./fetch";
 import { fetchSource } from "./fetch";
@@ -688,6 +689,7 @@ export async function createOverrideDraft(
 export async function previewPublish(
   workspaceRoot: string,
   runId: string,
+  options: { today?: string } = {},
 ): Promise<{
   approvableSources: string[];
   blockedSources: string[];
@@ -741,7 +743,7 @@ export async function previewPublish(
   const regionalRecordCount = prospectiveBatches
     .flatMap((batch) => batch.records)
     .filter((record) => record.scope === "regional").length;
-  const releaseReadiness = await assessReleaseReadiness(workspaceRoot, prospectiveBatches);
+  const releaseReadiness = await assessReleaseReadiness(workspaceRoot, prospectiveBatches, options);
   const warnings = [];
   if (retainedSources.length > 0) {
     warnings.push(`${retainedSources.length} source batch(es) will retain reviewed old data.`);
@@ -775,13 +777,13 @@ export async function previewPublish(
 export async function publishRun(
   workspaceRoot: string,
   runId: string,
-  options: { allowDirty?: boolean; approvedPartial?: boolean } = {},
+  options: { allowDirty?: boolean; approvedPartial?: boolean; today?: string } = {},
 ): Promise<PublishedDatasetManifest> {
   const paths = projectPaths(workspaceRoot);
   if (!options.allowDirty) {
     await assertPublishPathsClean(paths.root);
   }
-  const preview = await previewPublish(workspaceRoot, runId);
+  const preview = await previewPublish(workspaceRoot, runId, options);
   if (preview.approvableSources.length === 0) {
     throw new Error("No approved source batches are available to publish.");
   }
@@ -793,11 +795,12 @@ export async function publishRun(
   for (const sourceId of preview.approvableSources) {
     prospectiveBatches.set(sourceId, await getApprovedRunBatch(workspaceRoot, runId, sourceId));
   }
-  const releaseReadiness = await assessReleaseReadiness(workspaceRoot, [
-    ...prospectiveBatches.values(),
-  ]);
+  const batches = [...prospectiveBatches.values()];
+  const today = options.today ?? currentDate();
+  // Refuse before the first write: a half-written publish leaves changes that block the next one.
+  assertNoStaleSources(findStaleBatches(batches, today));
   if (!options.approvedPartial) {
-    assertReleaseReady(releaseReadiness);
+    assertReleaseReady(await assessReleaseReadiness(workspaceRoot, batches, { today }));
   }
 
   for (const sourceId of preview.approvableSources) {
@@ -817,7 +820,7 @@ export async function publishRun(
     }
   }
 
-  const manifest = await rebuildPublishedData(workspaceRoot);
+  const manifest = await rebuildPublishedData(workspaceRoot, { today });
   const run = await getRun(workspaceRoot, runId);
   await writeJsonAtomic(resolve(paths.runs, runId, "run.json"), {
     ...run,
@@ -827,12 +830,15 @@ export async function publishRun(
   return manifest;
 }
 
+/** Source IDs that passed their review-by date, grouped by that date. */
+export type StaleSources = Record<string, string[]>;
+
 export interface ReleaseReadinessAssessment {
   releaseReady: boolean;
   requiredSourceCount: number;
   approvedSourceCount: number;
   missingSourceIds: string[];
-  staleSourceIds: string[];
+  staleSources: StaleSources;
   incompleteCoverage: PublishedDatasetManifest["coverageMatrix"];
 }
 
@@ -852,21 +858,30 @@ export async function assessReleaseReadiness(
     .filter((source) => !batchesById.has(source.id))
     .map((source) => source.id)
     .sort();
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
-  const staleSourceIds = expectedSources
-    .filter((source) => batchesById.has(source.id) && source.freshness.reviewBy < today)
-    .map((source) => source.id)
-    .sort();
+  const today = options.today ?? currentDate();
+  const staleSources = groupStaleSources(
+    expectedSources.flatMap((source) => {
+      const batch = batchesById.get(source.id);
+      if (!batch) {
+        return [];
+      }
+      // The configured date can expire a batch early, but a later one counts only once the batch
+      // is approved with it.
+      const [reviewBy] = [source.freshness.reviewBy, batch.source.freshness.reviewBy].sort();
+      return [{ sourceId: source.id, reviewBy }];
+    }),
+    today,
+  );
   const incompleteCoverage = buildCoverageMatrix(batches, release).filter((cell) => !cell.covered);
   return {
     releaseReady:
       missingSourceIds.length === 0 &&
-      staleSourceIds.length === 0 &&
+      Object.keys(staleSources).length === 0 &&
       incompleteCoverage.length === 0,
     requiredSourceCount: expectedSources.length,
     approvedSourceCount: expectedSources.length - missingSourceIds.length,
     missingSourceIds,
-    staleSourceIds,
+    staleSources,
     incompleteCoverage,
   };
 }
@@ -889,14 +904,11 @@ export async function assessPublishedReleaseReadiness(
     .filter((source) => !publishedCoverage.has(source.id))
     .map((source) => source.id)
     .sort();
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
-  const staleSourceIds = expectedSources
-    .filter((source) => {
-      const coverage = publishedCoverage.get(source.id);
-      return coverage && (coverage.stale || coverage.reviewBy < today);
-    })
-    .map((source) => source.id)
-    .sort();
+  const today = options.today ?? currentDate();
+  const staleSources = groupStaleSources(
+    expectedSources.flatMap((source) => publishedCoverage.get(source.id) ?? []),
+    today,
+  );
   const publishedCells = new Map(
     manifest.coverageMatrix.map((cell) => [
       `${cell.jurisdiction}:${cell.year}:${cell.category}`,
@@ -909,12 +921,12 @@ export async function assessPublishedReleaseReadiness(
   return {
     releaseReady:
       missingSourceIds.length === 0 &&
-      staleSourceIds.length === 0 &&
+      Object.keys(staleSources).length === 0 &&
       incompleteCoverage.length === 0,
     requiredSourceCount: expectedSources.length,
     approvedSourceCount: expectedSources.length - missingSourceIds.length,
     missingSourceIds,
-    staleSourceIds,
+    staleSources,
     incompleteCoverage,
   };
 }
@@ -944,22 +956,21 @@ export async function rebuildPublishedData(
         left.startDate.localeCompare(right.startDate) || left.id.localeCompare(right.id),
     );
   const recordsContent = `${stableStringify({ schemaVersion: 1, records })}\n`;
-  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const staleSources = findStaleBatches(batches, options.today ?? currentDate());
+  if (!options.check) {
+    assertNoStaleSources(staleSources);
+  }
   const coverage = batches
     .map((batch) => ({
       sourceId: batch.source.id,
       jurisdiction: batch.source.jurisdiction,
       periodId: batch.source.period.id,
       reviewBy: batch.source.freshness.reviewBy,
-      stale: batch.source.freshness.reviewBy < today,
+      // Freshness at publication: stale data is never written. Later expiry is reported by the
+      // release check, so the file does not depend on the day it is checked.
+      stale: false,
     }))
     .sort((left, right) => left.sourceId.localeCompare(right.sourceId));
-  const warnings = coverage
-    .filter((item) => item.stale)
-    .map((item) => `${item.sourceId} passed its review-by date ${item.reviewBy}.`);
-  if (warnings.length > 0 && !options.check) {
-    throw new Error(`Publishing is blocked by stale data: ${warnings.join(" ")}`);
-  }
   const deterministicVersion = sha256(recordsContent).slice(0, 16);
   const generatedAt =
     batches
@@ -979,7 +990,7 @@ export async function rebuildPublishedData(
     regionalRecordCount: records.filter((record) => record.scope === "regional").length,
     coverageMatrix: buildCoverageMatrix(batches, release),
     coverage,
-    warnings,
+    warnings: [],
     overrideIds: [...new Set(batches.flatMap((batch) => batch.review.overrideIds))].sort(),
   });
   const manifestContent = `${stableStringify(manifest)}\n`;
@@ -987,10 +998,12 @@ export async function rebuildPublishedData(
   if (options.check) {
     const existingRecords = await readFileOrEmpty(resolve(paths.publicData, "holidays.json"));
     const existingManifest = await readFileOrEmpty(resolve(paths.publicData, "manifest.json"));
-    if (existingRecords !== recordsContent || existingManifest !== manifestContent) {
-      throw new Error(
-        "Published data is not reproducible. Run `pnpm data:rebuild` and review the diff.",
-      );
+    const differingFiles = [
+      ...(existingRecords === recordsContent ? [] : ["apps/web/public/data/holidays.json"]),
+      ...(existingManifest === manifestContent ? [] : ["apps/web/public/data/manifest.json"]),
+    ];
+    if (differingFiles.length > 0) {
+      throw new Error(describeMismatch(differingFiles, staleSources));
     }
   } else {
     await writeTextAtomic(resolve(paths.publicData, "holidays.json"), recordsContent);
@@ -999,17 +1012,81 @@ export async function rebuildPublishedData(
   return manifest;
 }
 
+function findStaleBatches(batches: AcceptedBatch[], today: string): StaleSources {
+  return groupStaleSources(
+    batches.map((batch) => ({
+      sourceId: batch.source.id,
+      reviewBy: batch.source.freshness.reviewBy,
+    })),
+    today,
+  );
+}
+
+function groupStaleSources(
+  sources: Array<{ sourceId: string; reviewBy: string }>,
+  today: string,
+): StaleSources {
+  const stale: StaleSources = {};
+  for (const { sourceId, reviewBy } of sources) {
+    if (isExpired(reviewBy, today)) {
+      stale[reviewBy] = [...(stale[reviewBy] ?? []), sourceId].sort();
+    }
+  }
+  return stale;
+}
+
+function assertNoStaleSources(staleSources: StaleSources): void {
+  if (Object.keys(staleSources).length > 0) {
+    throw new Error(`Publishing is blocked by stale data. ${describeStaleSources(staleSources)}`);
+  }
+}
+
+export function describeStaleSources(staleSources: StaleSources): string {
+  const idsPerLine = 4;
+  const lines = Object.entries(staleSources)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([reviewBy, sourceIds]) => [
+      `  Review by ${reviewBy}:`,
+      ...Array.from({ length: Math.ceil(sourceIds.length / idsPerLine) }, (_, line) => {
+        const ids = sourceIds.slice(line * idsPerLine, (line + 1) * idsPerLine);
+        return `    ${ids.join(", ")}`;
+      }),
+    ]);
+  return [
+    `${Object.values(staleSources).flat().length} source(s) passed their review-by date:`,
+    ...lines,
+    "Next step: review these sources again.",
+    "- If data/sources/official-sources.yaml still has the old `reviewBy`: commit a new date, then refresh, review and publish all of them in one run.",
+    "- If the new date is already committed: approve the sources above in the same refresh run as the others, then publish it again.",
+    'Commands: docs/data-workflow.md, "Renew Expired Sources".',
+  ].join("\n");
+}
+
+function describeMismatch(differingFiles: string[], staleSources: StaleSources): string {
+  const problem = `Published data does not match the accepted batches: ${differingFiles.join(" and ")} would change.`;
+  if (Object.keys(staleSources).length === 0) {
+    return `${problem} Run \`pnpm data:rebuild\` and review the diff.`;
+  }
+  return [
+    problem,
+    "`pnpm data:rebuild` cannot repair this now, because it refuses stale data.",
+    "If the holiday data was changed by accident, delete untracked files in data/accepted/batches and restore the rest from main:",
+    "  git restore --source=origin/main --staged --worktree -- data/accepted/batches data/reviews data/release.yaml apps/web/public/data/holidays.json apps/web/public/data/manifest.json",
+    `If the change is intended, it can be published only after renewal. ${describeStaleSources(staleSources)}`,
+  ].join("\n");
+}
+
+function currentDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function assertReleaseReady(assessment: ReleaseReadinessAssessment): void {
   if (assessment.missingSourceIds.length > 0) {
     throw new Error(
       `Publishing is blocked by ${assessment.missingSourceIds.length} missing approved batch(es): ${assessment.missingSourceIds.join(", ")}`,
     );
   }
-  if (assessment.staleSourceIds.length > 0) {
-    throw new Error(
-      `Publishing is blocked by stale batches: ${assessment.staleSourceIds.join(", ")}`,
-    );
-  }
+  assertNoStaleSources(assessment.staleSources);
   if (assessment.incompleteCoverage.length > 0) {
     throw new Error(
       `Publishing is blocked by ${assessment.incompleteCoverage.length} incomplete release coverage cell(s).`,

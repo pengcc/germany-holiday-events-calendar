@@ -2,6 +2,7 @@
 
 import {
   assessPublishedReleaseReadiness,
+  describeStaleSources,
   getRun,
   loadOverrides,
   loadSourceManifests,
@@ -180,9 +181,13 @@ program
     const readiness = await assessPublishedReleaseReadiness(process.cwd());
     console.log(JSON.stringify(readiness, null, 2));
     if (!readiness.releaseReady) {
+      const staleCount = Object.values(readiness.staleSources).flat().length;
       console.error(
-        `Release readiness failed: ${readiness.missingSourceIds.length} required batch(es) are missing, ${readiness.staleSourceIds.length} are stale, and ${readiness.incompleteCoverage.length} coverage cell(s) are incomplete.`,
+        `Release readiness failed: ${readiness.missingSourceIds.length} required batch(es) are missing, ${staleCount} are stale, and ${readiness.incompleteCoverage.length} coverage cell(s) are incomplete.`,
       );
+      if (staleCount > 0) {
+        console.error(describeStaleSources(readiness.staleSources));
+      }
       process.exitCode = 1;
       return;
     }
