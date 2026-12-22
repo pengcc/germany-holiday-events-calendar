@@ -116,6 +116,12 @@ expired sources. The published site and `data:rebuild:check` are not affected.
   authority, coverage, license status, cadence, and review-by date.
 - Official or legal sources remain publishing authority. Third-party packages and feeds are
   read-only cross-checks.
+- The `fetchUrl` of a state law should return the provisions that list the holidays, in the version in
+  force, to a plain request without JavaScript. Prefer the portal's link to the current version. The
+  URLs for HB and NW name one edition, so check on the page that it is still the current one.
+- The juris portals of BE, BW, HE, HH, MV, RP, SH, SL, ST and TH return an empty page to a plain
+  request, and their `robots.txt` disallows general clients. For these states the fingerprint says
+  nothing about the law; open the law in a browser when reviewing.
 - If redistribution is allowed, an approved raw snapshot may be committed under
   `data/snapshots/accepted/`.
 - If redistribution is unknown or prohibited, the raw response remains under `dev_locals/`; only
