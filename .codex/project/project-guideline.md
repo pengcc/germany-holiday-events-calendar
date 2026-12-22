@@ -222,8 +222,8 @@ These take priority over the generic defensive-programming guidance.
 
 As of 2026-12-22:
 
-- Claude Code is the current coding agent. Skill wrappers live in `.claude/skills/`, the diff
-  reviewer in `.claude/agents/`; `.codex/` remains the source of truth.
+- Claude Code is the current coding agent. Skill wrappers live in `.claude/skills/`, the plan and
+  diff reviewers in `.claude/agents/`; `.codex/` remains the source of truth.
 - CI (`.github/workflows/ci.yml`) has been manual-only since 2026-06-20. The default branch
   requires a pull request but no status check. Commits on `main` trigger a Cloudflare Pages
   deployment.
