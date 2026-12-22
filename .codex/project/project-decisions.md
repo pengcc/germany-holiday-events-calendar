@@ -130,3 +130,19 @@ This file records durable decisions that future work should not re-litigate acci
 - Related files: `docs/holiday-explorer-prd.md`, `docs/product-prd.md`, `docs/data-workflow.md`,
   `apps/web/src/calendar.ts`, `apps/web/src/comparison-page.tsx`,
   `packages/data-core/src/public-holidays.ts`
+
+### Decision 2026-12-22: Use Claude Code with delegated backlog delivery
+
+- Status: Accepted
+- Context: The project was built with ChatGPT and Codex. Claude Code does not discover
+  `.codex/skills/`, and per-step approvals stop unattended work.
+- Decision: Keep `.codex/` as the source of truth and add thin wrappers in `.claude/skills/`.
+  For backlog items marked automatic, a delivery request authorizes plan, implementation, commit,
+  push and pull request. Merge, data approval, dependencies, schemas, settings and unspecified
+  product behavior stay with the user. Project code quality constraints override generic
+  defensive-programming guidance.
+- Reason: Wrappers keep foundation-kit files unchanged. Merging deploys, so it is the user's
+  checkpoint.
+- Impact: A new skill that Claude Code should invoke needs a wrapper. Do not name a wrapper after
+  a built-in command such as `code-review`; it would replace the built-in.
+- Related files: `AGENTS.md`, `.claude/`, `.codex/project/project-guideline.md`

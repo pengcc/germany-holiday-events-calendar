@@ -14,7 +14,7 @@ Plans, handoffs, and scratch notes are process documents. They may become outdat
 - Primary users include Chinese-speaking families in Germany and travel planners comparing dates
   across federal states. German and English readers are also supported.
 - Current phase: the Holiday Explorer frontend and reviewed 2026–2027 holiday dataset are
-  implemented. The first reviewed Culture Events record and localized Culture Events page are
+  implemented. Reviewed Culture Events records and localized Culture Events pages are
   implemented. Shared three-area navigation and localized Trade Fairs placeholder routes/pages
   are implemented. Reviewed Trade Fairs data, listings, and filters are not implemented.
 
@@ -194,6 +194,21 @@ installation, stop and obtain approval rather than changing the environment impl
 - Classify existing code as keep as-is, keep with cleanup, refactor, or replace based on evidence.
   Do not preserve or rewrite code solely because it already exists or for architectural purity.
 
+## Code Quality Constraints
+
+These take priority over the generic defensive-programming guidance.
+
+- Validate where data enters: upstream sources, hand-edited files, URL parameters, and the
+  published JSON load. Inside those points, trust the types and schemas.
+- Add a fallback, retry, try/catch or null check only when you can name the input or event that
+  reaches it.
+- Fail with a message rather than silently substituting a default.
+- An error message names what failed, the input (source id, file, date) and a next step that
+  actually works. Do not discard validation details.
+- Test behavior a user or maintainer can reach. Do not test states the types make impossible.
+- No abstraction or option for a need no current item has.
+- Tests that depend on today's date must pin the clock.
+
 ## 11. Deployment
 
 - Target: Cloudflare Pages free tier.
@@ -205,7 +220,15 @@ installation, stop and obtain approval rather than changing the environment impl
 
 ## 12. Current Implementation Status
 
-As of 2026-07-04:
+As of 2026-12-22:
+
+- Claude Code is the current coding agent. Skill wrappers live in `.claude/skills/`, the diff
+  reviewer in `.claude/agents/`; `.codex/` remains the source of truth.
+- CI (`.github/workflows/ci.yml`) has been manual-only since 2026-06-20. The default branch
+  requires a pull request but no status check. Commits on `main` trigger a Cloudflare Pages
+  deployment.
+- `pnpm smoke` fails on `main`: six Culture Events tests expect the old page title and an event
+  that is now in the collapsed past list.
 
 - The foundation-kit workflow is the active operating standard, project memory is populated, and
   the project-local `tanstack-static-frontend` skill is installed.
@@ -234,8 +257,8 @@ As of 2026-07-04:
 - The committed published manifest contains 559 reviewed records, including 8 regional records,
   for 2026–2027. It lists all 80 current source coverage entries as non-stale and all 64
   state/year/category matrix cells as covered.
-- City Events v1 schemas, manual reviewed publication tooling, one reviewed CSD Berlin 2026
-  top-level record, deterministic public JSON, and localized `/zh|de|en/city-events` pages are
+- City Events v1 schemas, manual reviewed publication tooling, six reviewed Berlin event
+  records, deterministic public JSON, and localized `/zh|de|en/city-events` pages are
   implemented.
 - The public site has adopted a three-area architecture: Holidays, Trade Fairs / Messe, and Culture
   Events. Shared three-area navigation and localized `/zh|de|en/messe-events` placeholder

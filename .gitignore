@@ -8,6 +8,9 @@ dev_locals/
 node_modules/
 .pnpm-store/
 
+# Claude Code worktrees
+.claude/worktrees/
+
 # Vite and TanStack Start output
 dist/
 .output/
