@@ -72,7 +72,9 @@ mutation. Never silently change global tooling to make validation pass.
 
 ## Working Style
 
-Work professionally, efficiently, and concisely. Spend time on thinking. Do not use the commentary channel for routine progress updates. Use it only when you need user input, approval, blocker resolution, external-action approval, or when scope, risk, or validation materially changes.
+Work professionally, efficiently, and concisely. Interrupt the user only when you need input,
+approval, blocker resolution, external-action approval, or when scope, risk, or validation
+materially changes.
 
 For meaningful changes, explain:
 
@@ -139,6 +141,37 @@ Do not bypass the required workflow when a task clearly matches an installed ski
 
 Use the skill routing map in `.codex/rules/agent-operating-contract.md` when the correct workflow is unclear.
 
+## Claude Code
+
+`.codex/` remains the source of truth for workflow skills, rules and project memory. Where those
+files say "Codex", read it as the current coding agent; its plan mode or execution prompt does
+not replace a project workflow.
+
+Claude Code finds the wrappers in `.claude/skills/`. Read a skill by path from `.codex/skills/`
+when it has no wrapper or its wrapper is manual-only. Do not copy skill content into wrappers. The
+root `CLAUDE.md` only imports this file; write instructions here, not there.
+
+## Delegated Backlog Delivery
+
+This applies when the user asks for a backlog item in `dev_locals/TODOS/backlog.md` to be
+delivered and the item is marked `自动`, or is marked `需决定` and the user's decision is recorded.
+For a `需审核` item it covers the work up to the data review, which stays with the user. A
+coordinating session that quotes the item, its mark and any decision in its brief is enough where
+`dev_locals/` is absent.
+
+The request then approves: saving a short plan and executing it without waiting, updating
+project-memory facts the change makes false, creating a feature branch, committing, pushing, and
+opening and describing a pull request. Follow the `deliver-backlog-item` skill; it replaces the
+`plan-with-context`, `execute-plan` and `publish-current-branch` workflows for this work. A
+delivered pull request that is waiting for the user's merge is not unfinished work.
+
+The pull request body is the final report: update type, what changed and why, risk, validation,
+what was not verified, and external actions.
+
+This does not cover merging, deploying, approving holiday or event data, adding a dependency,
+changing a data schema, changing CI, repository or permission settings, or deciding product
+behavior the item does not specify. Stop and ask one question for those.
+
 ## Planning Rules
 
 Temporary plans belong in:
@@ -158,7 +191,7 @@ mode and ask the agent to save it.
 
 Plan creation is not execution approval. The default next step is to review, revise, or save the
 plan. Execution requires explicit user approval after review, even if the UI or tool offers an
-execution action automatically.
+execution action automatically. Delegated Backlog Delivery is the one exception.
 
 If a plan produces durable project changes, summarize the resulting facts, decisions, or lessons into the project memory files under `.codex/project/` using `update-project-memory`.
 
@@ -253,7 +286,8 @@ Local commits may be part of an approved `execute-plan` workflow if the approved
 
 Do not treat a local commit as a remote publish.
 
-Push, pull request, merge, release, and publish actions require explicit user intent.
+Push, pull request, merge, release, and publish actions require explicit user intent. A
+delegated backlog request is that intent for push and pull request only.
 
 When work is complete and validated, use `publish-current-branch` for push / PR / merge workflows.
 

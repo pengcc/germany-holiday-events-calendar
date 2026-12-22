@@ -3,8 +3,9 @@
 Germany Holiday & Events Calendar (德国假期与重要活动日历) is a static-first,
 trilingual product for browsing and comparing German public holidays and school holidays across
 federal states. It helps families and travel planners understand important dates and overlapping
-holiday periods. A selected major-events layer is planned after the holiday MVP and will present
-events neutrally for users who want to attend, avoid, or plan around them.
+holiday periods. The public site also lists a small set of reviewed Berlin culture and sport events; the trade-fair
+area is still a placeholder. Events are presented neutrally for users who want to attend, avoid,
+or plan around them.
 
 ## Product Direction
 
