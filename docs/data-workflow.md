@@ -34,7 +34,8 @@ The configured 2026–2027 release contains 80 independently reviewed batches:
 - 48 school-holiday batches: 16 states across KMK school years 2025/26, 2026/27, and 2027/28.
 - 32 public-holiday batches: 16 states for calendar years 2026 and 2027.
 - KMK 2026/27 iCalendar data is compared with the official annual PDF before review.
-- State legal pages fingerprint the evidence used by the versioned public-holiday rules.
+- State legal pages fingerprint the evidence used by the versioned public-holiday rules, except for
+  the ten juris portals named under "Source And License Rules".
 
 ## Review Sequence
 
@@ -116,12 +117,12 @@ expired sources. The published site and `data:rebuild:check` are not affected.
   authority, coverage, license status, cadence, and review-by date.
 - Official or legal sources remain publishing authority. Third-party packages and feeds are
   read-only cross-checks.
-- The `fetchUrl` of a state law should return the provisions that list the holidays, in the version in
-  force, to a plain request without JavaScript. Prefer the portal's link to the current version. The
-  URLs for HB and NW name one edition, so check on the page that it is still the current one.
+- The `fetchUrl` of a state law should return the provisions that list the holidays, in the version
+  in force, to a plain request without JavaScript. Prefer the portal's link to the current version.
+  The URLs for BB, HB and NW name one edition, so check on the page that it is still the current one.
 - The juris portals of BE, BW, HE, HH, MV, RP, SH, SL, ST and TH return an empty page to a plain
-  request, and their `robots.txt` disallows general clients. For these states the fingerprint says
-  nothing about the law; open the law in a browser when reviewing.
+  request, and their `robots.txt` disallows general clients. For these states neither a changed nor
+  an unchanged fingerprint says anything about the law; open the law in a browser when reviewing.
 - If redistribution is allowed, an approved raw snapshot may be committed under
   `data/snapshots/accepted/`.
 - If redistribution is unknown or prohibited, the raw response remains under `dev_locals/`; only
