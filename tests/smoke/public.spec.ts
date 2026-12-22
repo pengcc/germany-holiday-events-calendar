@@ -1012,7 +1012,17 @@ test("three-area navigation preserves locale and drops Holiday search state", as
     .getByRole("navigation", { name: "Public site areas" })
     .getByRole("link", { name: "Holidays" })
     .click();
-  await expect(page).toHaveURL("/en");
+  // The holiday page writes its default search into the URL after loading; `year` arrives last.
+  await expect(page).toHaveURL(/[?&]year=/);
+  const holidayUrl = new URL(page.url());
+  expect(holidayUrl.pathname).toBe("/en");
+  expect(Object.fromEntries(holidayUrl.searchParams)).toEqual({
+    year: "2026",
+    period: "year",
+    view: "state",
+    states: "DE-BE",
+    layers: "public,school",
+  });
 });
 
 test("City Events route shows safe validation and selected-source empty states", async ({

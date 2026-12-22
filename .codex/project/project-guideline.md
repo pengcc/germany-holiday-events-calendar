@@ -224,9 +224,9 @@ As of 2026-12-22:
 
 - Claude Code is the current coding agent. Skill wrappers live in `.claude/skills/`, the plan and
   diff reviewers in `.claude/agents/`; `.codex/` remains the source of truth.
-- CI (`.github/workflows/ci.yml`) has been manual-only since 2026-06-20. The default branch
-  requires a pull request but no status check. Commits on `main` trigger a Cloudflare Pages
-  deployment.
+- CI (`.github/workflows/ci.yml`) runs on every pull request and can also be started manually;
+  it does not run on pushes. The default branch requires a pull request with passing `quality`
+  and `smoke` checks. Commits on `main` trigger a Cloudflare Pages deployment.
 
 - The foundation-kit workflow is the active operating standard, project memory is populated, and
   the project-local `tanstack-static-frontend` skill is installed.

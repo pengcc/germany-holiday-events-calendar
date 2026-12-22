@@ -146,3 +146,16 @@ This file records durable decisions that future work should not re-litigate acci
 - Impact: A new skill that Claude Code should invoke needs a wrapper. Do not name a wrapper after
   a built-in command such as `code-review`; it would replace the built-in.
 - Related files: `AGENTS.md`, `.claude/`, `.codex/project/project-guideline.md`
+
+### Decision 2026-12-22: Require CI on pull requests
+
+- Status: Accepted
+- Context: CI was made manual-only on 2026-06-20 (#11). Pull requests are mostly written by Claude
+  Code, merging to `main` deploys, and only local checks stood in between.
+- Decision: Run CI on every pull request and make the `quality` and `smoke` jobs required checks.
+  Do not run CI on pushes to `main`.
+- Reason: A merge needs evidence that does not depend on what the author reports having run.
+- Impact: The job ids are the required check names, so renaming one needs a matching ruleset
+  change. A path filter on the workflow, or a condition that skips a job, would either block merges
+  or let them through unchecked.
+- Related files: `.github/workflows/ci.yml`
