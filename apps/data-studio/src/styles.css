@@ -179,6 +179,7 @@ button svg,
   background: #e0f2fe;
   padding: 12px 14px;
   font-size: 13px;
+  white-space: pre-line;
 }
 
 .metric-band {

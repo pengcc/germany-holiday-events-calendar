@@ -70,6 +70,22 @@ The configured 2026–2027 release contains 80 independently reviewed batches:
 - Do not use `--allow-dirty` for normal publishing. It exists only for controlled repository
   recovery after inspecting the working tree.
 
+## Renew Expired Sources
+
+After a `reviewBy` date, `data:publish`, `data:rebuild` and `data:release:check` fail and list the
+expired sources. The published site and `data:rebuild:check` are not affected.
+
+1. Decide the new review-by date and set it in `data/sources/official-sources.yaml`. The listed
+   source IDs are generated, so they do not appear there; the date is in the shared `freshness`
+   blocks (`schoolFreshness` for `kmk-*`, `lawFreshness` for `public-*`).
+2. Commit that change on a feature branch. Publishing refuses uncommitted changes under `data/`.
+3. Run `data:refresh`. A run copies `reviewBy` when it is created, so an older run does not help.
+4. Check that no source failed to fetch before reviewing any. One retained expired batch blocks
+   publication, so a single run must contain every expired source. If a fetch failed, repeat the
+   full `data:refresh`; plain `data:resume` creates a run with only the blocked sources.
+5. Record decisions with `data:resolve` where needed and approve every batch with `data:review`, or
+   in bulk in Studio. Then run `data:publish <run-id>` and `data:release:check`.
+
 ## Release Gate
 
 - The first release requires approved, current data for all 80 configured batches.
@@ -91,7 +107,8 @@ The configured 2026–2027 release contains 80 independently reviewed batches:
   valid.
 - Published JSON is limited to records intersecting 2026–2027. Cross-year ranges remain intact.
 - `pnpm data:rebuild:check` proves that committed accepted batches reproduce the static JSON
-  exactly; normal web builds never fetch or regenerate upstream data.
+  exactly; normal web builds never fetch or regenerate upstream data. Its result does not depend on
+  the date it runs: `stale` and `warnings` in the manifest describe the moment of publication.
 
 ## Source And License Rules
 
