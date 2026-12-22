@@ -159,7 +159,8 @@ For a `需审核` item it covers the work up to the data review, which stays wit
 coordinating session that quotes the item, its mark and any decision in its brief is enough where
 `dev_locals/` is absent.
 
-The request then approves: saving a short plan and executing it without waiting, updating
+The request then approves: saving a short plan, having it reviewed by a subagent, correcting it
+and executing it without waiting for the user, updating
 project-memory facts the change makes false, creating a feature branch, committing, pushing, and
 opening and describing a pull request. Follow the `deliver-backlog-item` skill; it replaces the
 `plan-with-context`, `execute-plan` and `publish-current-branch` workflows for this work. A
