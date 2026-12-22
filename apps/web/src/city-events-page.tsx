@@ -7,6 +7,7 @@ import type {
 } from "../../../packages/data-core/src/city-events-schemas";
 import { cityEventsCopy } from "./city-events-copy";
 import { loadPublishedCityEvents } from "./city-events-data";
+import { getTodayGermanyDate } from "./germany-date";
 import type { Locale } from "./i18n";
 import { PublicAreaNavigation } from "./public-area-navigation";
 
@@ -236,17 +237,6 @@ function EventList({
       ))}
     </ul>
   );
-}
-
-function getTodayGermanyDate(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "Europe/Berlin",
-    year: "numeric",
-  }).formatToParts(now);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function formatDateRange(startDate: string, endDate: string, locale: Locale): string {

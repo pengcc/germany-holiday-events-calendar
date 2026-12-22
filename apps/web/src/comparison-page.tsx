@@ -17,6 +17,7 @@ import {
   searchValuesEqual,
   updateExplorerSearch,
 } from "./explorer-search";
+import { getTodayGermanyDate } from "./germany-date";
 import { HolidayCalendar } from "./holiday-calendar";
 import { copy, type Locale } from "./i18n";
 import { HolidayLegend } from "./legend";
@@ -40,7 +41,7 @@ export function ComparisonPage({ locale, search, onSearchChange }: ComparisonPag
   const [manifest, setManifest] = useState<PublishedDatasetManifest>();
   const [error, setError] = useState<string>();
   const periodMonths = useMemo(() => getVisibleMonths(search), [search]);
-  const year = search.year ?? manifest?.targetYears[0] ?? new Date().getFullYear();
+  const year = search.year ?? getDefaultYear(manifest?.targetYears ?? []);
   const calendar = useMemo(
     () =>
       deriveHolidayCalendar({
@@ -82,12 +83,11 @@ export function ComparisonPage({ locale, search, onSearchChange }: ComparisonPag
     if (!manifest) {
       return;
     }
-    const fallbackYear = manifest.targetYears[0] ?? new Date().getFullYear();
     const canonicalSearch = updateExplorerSearch(search, {
       year:
         search.year !== undefined && manifest.targetYears.includes(search.year)
           ? search.year
-          : fallbackYear,
+          : getDefaultYear(manifest.targetYears),
     });
     if (!searchValuesEqual(search, canonicalSearch)) {
       onSearchChange(canonicalSearch, { replace: true });
@@ -110,7 +110,8 @@ export function ComparisonPage({ locale, search, onSearchChange }: ComparisonPag
     if (manifest?.targetYears.length) {
       return manifest.targetYears;
     }
-    const years = new Set<number>([new Date().getFullYear(), new Date().getFullYear() + 1]);
+    const currentYear = getCurrentGermanyYear();
+    const years = new Set<number>([currentYear, currentYear + 1]);
     for (const record of records) {
       years.add(Number(record.startDate.slice(0, 4)));
       years.add(Number(record.endDate.slice(0, 4)));
@@ -302,6 +303,19 @@ export function ComparisonPage({ locale, search, onSearchChange }: ComparisonPag
       </div>
     </main>
   );
+}
+
+function getCurrentGermanyYear(): number {
+  return Number(getTodayGermanyDate().slice(0, 4));
+}
+
+// The current year in Germany, or the nearest year that has published data.
+function getDefaultYear(targetYears: readonly number[]): number {
+  const currentYear = getCurrentGermanyYear();
+  const [nearestYear] = [...targetYears].sort(
+    (left, right) => Math.abs(left - currentYear) - Math.abs(right - currentYear),
+  );
+  return nearestYear ?? currentYear;
 }
 
 function useMediaQuery(query: string): boolean {

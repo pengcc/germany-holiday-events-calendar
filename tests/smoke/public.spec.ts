@@ -324,13 +324,49 @@ test("desktop year view keeps month cards readable", async ({ page }) => {
   expect(julyBox?.y).toBe(mayBox?.y);
 });
 
+test.describe("default explorer year", () => {
+  // Outside Germany, so a default taken from the visitor's local clock fails on any machine.
+  test.use({ timezoneId: "America/New_York" });
+
+  for (const { when, now } of [
+    { when: "the current year has data", now: "2027-06-15T12:00:00Z" },
+    { when: "the current year is after the last year with data", now: "2029-06-15T12:00:00Z" },
+    { when: "Germany reaches the new year before UTC does", now: "2026-12-31T23:30:00Z" },
+  ]) {
+    test(`opens on 2027 when ${when}`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date(now));
+      await useMultiYearPublishedDataFixture(page);
+      await page.goto("/en");
+      await expandMobileFilters(page);
+
+      await expect(page).toHaveURL(/year=2027/);
+      await expect(page.getByRole("combobox", { name: "Year", exact: true })).toHaveText("2027");
+    });
+  }
+
+  test("keeps a URL year with data and replaces one without", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2027-06-15T12:00:00Z"));
+    await useMultiYearPublishedDataFixture(page);
+
+    await page.goto("/en?year=2026");
+    await expandMobileFilters(page);
+    await expect(page.getByRole("region", { name: "May 2026" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Year", exact: true })).toHaveText("2026");
+    await expect(page).toHaveURL(/year=2026/);
+
+    await page.goto("/en?year=2031");
+    await expect(page).toHaveURL(/year=2027/);
+  });
+});
+
 test("invalid explorer filters are replaced with safe canonical values", async ({ page }) => {
-  await usePublishedDataFixture(page);
+  await page.clock.setFixedTime(new Date("2027-06-15T12:00:00Z"));
+  await useMultiYearPublishedDataFixture(page);
   await page.goto(
     "/en?year=invalid&period=month&month=99&region=multiple&states=invalid&layers=events&date=invalid",
   );
 
-  await expect(page).toHaveURL(/year=2026/);
+  await expect(page).toHaveURL(/year=2027/);
   const search = new URL(page.url()).searchParams;
   expect(search.get("period")).toBe("month");
   expect(search.get("month")).toBe("1");
