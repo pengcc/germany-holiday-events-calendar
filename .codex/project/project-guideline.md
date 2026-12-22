@@ -227,8 +227,6 @@ As of 2026-12-22:
 - CI (`.github/workflows/ci.yml`) has been manual-only since 2026-06-20. The default branch
   requires a pull request but no status check. Commits on `main` trigger a Cloudflare Pages
   deployment.
-- `pnpm smoke` fails on `main`: six Culture Events tests expect the old page title and an event
-  that is now in the collapsed past list.
 
 - The foundation-kit workflow is the active operating standard, project memory is populated, and
   the project-local `tanstack-static-frontend` skill is installed.

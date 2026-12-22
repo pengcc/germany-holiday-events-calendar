@@ -842,25 +842,31 @@ test("advisory-only dates stay visually neutral and uncounted", async ({ page })
 
 const cityEventsLocaleExpectations = {
   zh: {
-    title: "精选城市活动",
-    impact: "明显出行影响",
+    title: "柏林大型活动",
+    impact: "明显影响出行",
     source: "查看官方来源",
+    showPast: "展开已过去的活动",
+    hidePast: "收起已过去的活动",
     explorer: "假期日历",
     areaNavigation: "公共网站区域",
     tradeFairs: "展会活动",
   },
   de: {
-    title: "Ausgewählte Stadt-Events",
+    title: "Großveranstaltungen in Berlin",
     impact: "Hohe Reiseauswirkung",
     source: "Offizielle Quelle öffnen",
+    showPast: "Vergangene anzeigen",
+    hidePast: "Vergangene ausblenden",
     explorer: "Feiertage",
     areaNavigation: "Öffentliche Bereiche",
     tradeFairs: "Messen",
   },
   en: {
-    title: "Selected City Events",
+    title: "Major Events in Berlin",
     impact: "High travel impact",
     source: "Open official source",
+    showPast: "Show past events",
+    hidePast: "Hide past events",
     explorer: "Holidays",
     areaNavigation: "Public site areas",
     tradeFairs: "Trade Fairs",
@@ -869,17 +875,32 @@ const cityEventsLocaleExpectations = {
 
 for (const [locale, expected] of Object.entries(cityEventsLocaleExpectations)) {
   test(`${locale} City Events route renders reviewed public data`, async ({ page }) => {
+    // CSD 2026's own day: an event ending today must still be listed as upcoming.
+    await page.clock.setFixedTime(new Date("2026-07-25T12:00:00+02:00"));
     await page.goto(`/${locale}/city-events`);
 
     await expect(page.getByRole("heading", { level: 1, name: expected.title })).toBeVisible();
+    const upcomingCard = page.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: "CSD Berlin Pride Demonstration 2026" }),
+    });
+    await expect(upcomingCard.getByText(expected.impact, { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "CSD Berlin Pride Demonstration 2026" }),
-    ).toBeVisible();
-    await expect(page.getByText(expected.impact, { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: new RegExp(expected.source) })).toHaveAttribute(
-      "href",
-      "https://csd-berlin.de/en/demo-route-2026",
+      upcomingCard.getByRole("link", { name: new RegExp(expected.source) }),
+    ).toHaveAttribute("href", "https://csd-berlin.de/en/demo-route-2026");
+
+    const pastCard = page
+      .locator("#past-events-list li")
+      .filter({ hasText: "Karneval der Kulturen 2026" });
+    await expect(pastCard).toHaveCount(1);
+    await expect(pastCard).toBeHidden();
+    const showPast = page.getByRole("button", { name: expected.showPast });
+    await expect(showPast).toHaveAttribute("aria-expanded", "false");
+    await showPast.click();
+    await expect(page.getByRole("button", { name: expected.hidePast })).toHaveAttribute(
+      "aria-expanded",
+      "true",
     );
+    await expect(pastCard).toBeVisible();
     await expect(page.getByRole("link", { name: expected.explorer })).toHaveAttribute(
       "href",
       new RegExp(`/${locale}`),
