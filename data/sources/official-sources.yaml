@@ -127,7 +127,7 @@ documents:
     id: law-de-by
     name: Feiertagsgesetz Bayern
     homepageUrl: https://www.gesetze-bayern.de/
-    fetchUrl: https://www.gesetze-bayern.de/Content/Document/BayFTG
+    fetchUrl: https://www.gesetze-bayern.de/Content/Document/BayFTG/true
     format: html
     license: *lawLicense
     fetch: {<<: *lawFetchBw, allowedHosts: [www.gesetze-bayern.de]}
@@ -154,7 +154,7 @@ documents:
     id: law-de-hb
     name: Feiertagsgesetz Bremen
     homepageUrl: https://www.transparenz.bremen.de/
-    fetchUrl: https://www.transparenz.bremen.de/metainformationen/gesetz-ueber-die-sonn-gedenk-und-feiertage-vom-12-november-1954-145882?template=20_gp_ifg_meta_detail_d
+    fetchUrl: https://www.transparenz.bremen.de/metainformationen/gesetz-ueber-die-sonn-gedenk-und-feiertage-vom-12-november-1954-296390?template=20_gp_ifg_meta_detail_d
     format: html
     license: *lawLicense
     fetch: {<<: *lawFetchBw, allowedHosts: [www.transparenz.bremen.de]}
@@ -190,7 +190,7 @@ documents:
     id: law-de-ni
     name: Niedersächsisches Feiertagsgesetz
     homepageUrl: https://voris.wolterskluwer-online.de/
-    fetchUrl: https://voris.wolterskluwer-online.de/browse/document/b724111b-6c20-3862-b111-589842acacba
+    fetchUrl: https://voris.wolterskluwer-online.de/browse/document/cite/fb4a6901-d5d9-3f59-8948-3cc2f7b986d4
     format: html
     license: *lawLicense
     fetch: {<<: *lawFetchBw, allowedHosts: [voris.wolterskluwer-online.de]}
@@ -199,7 +199,7 @@ documents:
     id: law-de-nw
     name: Feiertagsgesetz Nordrhein-Westfalen
     homepageUrl: https://recht.nrw.de/
-    fetchUrl: https://recht.nrw.de/lmi/owa/br_bes_detail?anw_nr=2&aufgehoben=N&bes_id=3367&det_id=144445&menu=1&sg=1
+    fetchUrl: https://recht.nrw.de/lrgv/gesetz/01012000-bekanntmachung-der-neufassung-des-gesetzes-ueber-die-sonn-und-feiertage/
     format: html
     license: *lawLicense
     fetch: {<<: *lawFetchBw, allowedHosts: [recht.nrw.de]}
@@ -226,7 +226,7 @@ documents:
     id: law-de-sn
     name: Sächsisches Feiertagsgesetz
     homepageUrl: https://www.revosax.sachsen.de/
-    fetchUrl: https://www.revosax.sachsen.de/vorschrift/3911-SaechsSFG
+    fetchUrl: https://www.revosax.sachsen.de/vorschrift/3997-SaechsSFG
     format: html
     license: *lawLicense
     fetch: {<<: *lawFetchBw, allowedHosts: [www.revosax.sachsen.de]}
