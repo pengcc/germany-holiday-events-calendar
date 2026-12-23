@@ -160,15 +160,10 @@ async function processSource(
           sharedFetches,
         )
       : undefined;
-    const rulesFingerprint =
-      source.adapter === "public-rules"
-        ? localRulesFingerprint(source, publicHolidayRules)
-        : undefined;
     const fingerprint = compositeFingerprint(
       source,
       fetched.fingerprint,
-      crossCheck?.fingerprint ?? rulesFingerprint,
-      crossCheck ? undefined : rulesFingerprint ? "public-holiday-rules" : undefined,
+      secondaryEvidence(source, crossCheck?.fingerprint, publicHolidayRules),
     );
     const normalized = await normalizeSource(fetched.body, source, publicHolidayRules);
     const officialCrossCheck =
@@ -387,15 +382,37 @@ function sourceFromDocument(
   };
 }
 
+interface SecondaryEvidence {
+  documentId: string;
+  fingerprint: SourceFingerprint;
+}
+
+function secondaryEvidence(
+  source: SourceManifest,
+  crossCheck: SourceFingerprint | undefined,
+  publicHolidayRules: PublicHolidayRule[],
+): SecondaryEvidence | undefined {
+  if (source.crossCheckDocument && crossCheck) {
+    return { documentId: source.crossCheckDocument.id, fingerprint: crossCheck };
+  }
+  if (source.adapter === "public-rules") {
+    return {
+      documentId: "public-holiday-rules",
+      fingerprint: localRulesFingerprint(source, publicHolidayRules),
+    };
+  }
+  return undefined;
+}
+
 function compositeFingerprint(
   source: SourceManifest,
   primary: SourceFingerprint,
-  crossCheck?: SourceFingerprint,
-  secondaryDocumentId?: string,
+  secondary: SecondaryEvidence | undefined,
 ): SourceFingerprint {
-  if (!crossCheck) {
+  if (!secondary) {
     return primary;
   }
+  const crossCheck = secondary.fingerprint;
   return {
     ...primary,
     sha256: sha256(`${primary.sha256}:${crossCheck.sha256}`),
@@ -411,8 +428,7 @@ function compositeFingerprint(
         finalUrl: primary.finalUrl,
       },
       {
-        documentId:
-          secondaryDocumentId ?? source.crossCheckDocument?.id ?? `${source.id}-cross-check`,
+        documentId: secondary.documentId,
         sha256: crossCheck.sha256,
         bytes: crossCheck.bytes,
         contentType: crossCheck.contentType,
@@ -1155,41 +1171,92 @@ function coverageKey(cell: PublishedDatasetManifest["coverageMatrix"][number]): 
   return `${cell.jurisdiction}:${cell.year}:${cell.category}`;
 }
 
+export interface MonitoredSource {
+  sourceId: string;
+  /** False when any document of the source could not be fetched. */
+  reachable: boolean;
+  /** The fingerprint a refresh would record now; absent unless every document was fetched. */
+  fingerprint?: string;
+  /** Absent when a document could not be fetched and no other document is known to differ. */
+  changed?: boolean;
+  /** Documents that differ from the accepted batch; absent when none is known to differ. */
+  changedDocuments?: string[];
+  reviewBy: string;
+  error?: string;
+}
+
 export async function monitorSources(workspaceRoot: string): Promise<{
   checkedAt: string;
-  sources: Array<{
-    sourceId: string;
-    reachable: boolean;
-    fingerprint?: string;
-    changed?: boolean;
-    reviewBy: string;
-    error?: string;
-  }>;
+  sources: MonitoredSource[];
 }> {
   const paths = projectPaths(workspaceRoot);
-  const sources = (await loadSourceManifests(paths.sources)).filter((source) => source.enabled);
-  const results = [];
-  for (const source of sources) {
-    try {
-      const fetched = await fetchSource(source, paths.cache);
-      const accepted = await readAcceptedBatch(paths.accepted, source.id);
-      results.push({
-        sourceId: source.id,
-        reachable: true,
-        fingerprint: fetched.fingerprint.sha256,
-        changed: accepted ? accepted.fingerprint.sha256 !== fetched.fingerprint.sha256 : true,
-        reviewBy: source.freshness.reviewBy,
-      });
-    } catch (error) {
-      results.push({
-        sourceId: source.id,
-        reachable: false,
-        reviewBy: source.freshness.reviewBy,
-        error: humanizeError(error),
-      });
-    }
+  const [manifests, publicHolidayRules] = await Promise.all([
+    loadSourceManifests(paths.sources),
+    loadPublicHolidayRules(paths.publicRules),
+  ]);
+  const sharedFetches = new Map<string, Promise<FetchResult>>();
+  const results: MonitoredSource[] = [];
+  for (const source of manifests.filter((manifest) => manifest.enabled)) {
+    const accepted = await readAcceptedBatch(paths.accepted, source.id);
+    results.push(
+      await monitorSource(source, accepted, publicHolidayRules, paths.cache, sharedFetches),
+    );
   }
   return { checkedAt: new Date().toISOString(), sources: results };
+}
+
+async function monitorSource(
+  source: SourceManifest,
+  accepted: AcceptedBatch | undefined,
+  publicHolidayRules: PublicHolidayRule[],
+  cacheDirectory: string,
+  sharedFetches: Map<string, Promise<FetchResult>>,
+): Promise<MonitoredSource> {
+  const primaryId = source.documentId ?? source.id;
+  const errors: string[] = [];
+  const fetchFingerprint = async (documentId: string, document: SourceManifest) => {
+    try {
+      return (await fetchShared(document, cacheDirectory, sharedFetches)).fingerprint;
+    } catch (error) {
+      errors.push(`${documentId}: ${humanizeError(error)}`);
+      return undefined;
+    }
+  };
+  const primary = await fetchFingerprint(primaryId, source);
+  const crossCheck = source.crossCheckDocument
+    ? await fetchFingerprint(
+        source.crossCheckDocument.id,
+        sourceFromDocument(source, source.crossCheckDocument, `${source.id}-cross-check`),
+      )
+    : undefined;
+  const secondary = secondaryEvidence(source, crossCheck, publicHolidayRules);
+
+  // A batch with one document stores no document list; its fingerprint is that document's hash.
+  const acceptedDocuments =
+    accepted?.fingerprint.documents ??
+    (accepted ? [{ documentId: primaryId, sha256: accepted.fingerprint.sha256 }] : []);
+  const changedDocuments = [
+    ...(primary ? [{ documentId: primaryId, fingerprint: primary }] : []),
+    ...(secondary ? [secondary] : []),
+  ]
+    .filter(
+      ({ documentId, fingerprint }) =>
+        acceptedDocuments.find((document) => document.documentId === documentId)?.sha256 !==
+        fingerprint.sha256,
+    )
+    .map(({ documentId }) => documentId);
+  const reachable = errors.length === 0;
+
+  return {
+    sourceId: source.id,
+    reachable,
+    fingerprint:
+      reachable && primary ? compositeFingerprint(source, primary, secondary).sha256 : undefined,
+    changed: changedDocuments.length > 0 ? true : reachable ? false : undefined,
+    changedDocuments: changedDocuments.length > 0 ? changedDocuments : undefined,
+    reviewBy: source.freshness.reviewBy,
+    error: reachable ? undefined : errors.join("; "),
+  };
 }
 
 async function readAllAccepted(directory: string): Promise<AcceptedBatch[]> {
@@ -1316,10 +1383,14 @@ function assertIdentifier(value: string): void {
 }
 
 function humanizeError(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
+  if (!(error instanceof Error)) {
+    return String(error);
   }
-  return String(error);
+  // Node reports every connection failure as "fetch failed" and keeps the reason in the cause. When
+  // all addresses of a host fail, the cause has a code but an empty message.
+  const cause = error.cause as NodeJS.ErrnoException | undefined;
+  const reason = cause?.message || cause?.code;
+  return reason ? `${error.message}: ${reason}` : error.message;
 }
 
 export function issueKey(issue: ValidationIssue): string {

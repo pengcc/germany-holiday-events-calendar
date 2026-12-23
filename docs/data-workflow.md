@@ -127,3 +127,17 @@ expired sources. The published site and `data:rebuild:check` are not affected.
 
 The quarterly GitHub workflow checks reachability, fingerprints, and review-by dates. It may open
 or update an Issue but never modifies data, opens a data pull request, or publishes the site.
+
+The monitor compares every document behind a source with the accepted batch: the main document, the
+KMK cross-check PDF where there is one, and the local public-holiday rules for the law pages. In the
+report:
+
+- `changed: true` comes with `changedDocuments`, the ids of the documents that differ. Without an
+  accepted batch there is nothing to compare with, so every document at hand is listed.
+- `reachable: false` means at least one document could not be fetched; `error` names each one and the
+  reason. `changed` is then left out unless another document is known to differ.
+- `fingerprint` is what a refresh would record: one hash over all documents of the source.
+
+A fingerprint covers the whole response, not the wording of the law. A law page can be reported as
+changed because of a session token or a site redesign, and an unchanged page proves nothing if its
+URL does not return the law text. Compare the page itself before drawing a conclusion.
